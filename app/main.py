@@ -5,7 +5,15 @@ from app.routers import products
 from app.routers import auth
 from app.routers import search
 
-app = FastAPI(title="E-commerce API")
+app = FastAPI(
+    title="E-commerce API",
+    description=(
+        "REST API for an online store: JWT auth with customer/admin roles, "
+        "product catalog, cart, orders with atomic stock updates, "
+        "and product search and similar-item recommendations."
+    ),
+    version="1.0.0",
+)
 
 app.include_router(products.router)
 app.include_router(auth.router)

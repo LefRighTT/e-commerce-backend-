@@ -5,7 +5,7 @@ from app.database import db
 from bson import ObjectId
 from bson.errors import InvalidId
 from datetime import datetime, timezone
-from app.database import redis_client
+from app.database import redis_client, client
 import json
 
 router = APIRouter()
@@ -130,61 +130,66 @@ async def add_to_cart(product_id: str, current_user: str = Depends(get_current_u
 
 @router.post("/orders")
 async def place_order(current_user: str = Depends(get_current_user)):
-    cart = await db["carts"].find_one({"user": current_user})
-    if not cart or not cart.get("items"):
-        raise HTTPException(status_code=400, detail="Cart is empty")
+    async with await client.start_session() as session:
+        async with session.start_transaction():
+            cart = await db["carts"].find_one({"user": current_user}, session=session)
+            if not cart or not cart.get("items"):
+                raise HTTPException(status_code=400, detail="Cart is empty")
 
-    order_items = []
-    total = 0.0
-
-    for item in cart.get("items", []):
-        product = await db["products"].find_one({"_id": to_object_id(item["product_id"])})
-        if not product:
-            raise HTTPException(status_code=404, detail=f"Product {item['product_id']} no longer exists")
-        if product["stock"] < item["quantity"]:
-            raise HTTPException(
-                status_code=400,
-                detail=f"Not enough stock for '{product['name']}' (have {product['stock']}, want {item['quantity']})"
-            )
-        order_items.append({
-            "product_id": item["product_id"],
-            "name": product["name"],
-            "price": product["price"],
-            "quantity": item["quantity"]
-        })
-        total += product["price"] * item["quantity"]
-
-    decremented = []
-    for item in order_items:
-        result = await db["products"].update_one(
-            {"_id": to_object_id(item["product_id"]), "stock": {"$gte": item["quantity"]}},
-            {"$inc": {"stock": -item["quantity"]}}
-        )
-        if result.modified_count == 0:
-            for done in decremented:
-                await db["products"].update_one(
-                    {"_id": to_object_id(done["product_id"])},
-                    {"$inc": {"stock": done["quantity"]}}
+            order_items = []
+            total = 0.0
+            for item in cart["items"]:
+                product = await db["products"].find_one(
+                    {"_id": to_object_id(item["product_id"])},
+                    session=session
                 )
-            raise HTTPException(
-                status_code=409,
-                detail=f"'{item['name']}' sold out while placing your order"
+                if not product:
+                    raise HTTPException(
+                        status_code=404,
+                        detail=f"Product {item['product_id']} no longer exists"
+                    )
+                quantity = item["quantity"]
+                if product["stock"] < quantity:
+                    raise HTTPException(
+                        status_code=400,
+                        detail=f"Not enough stock for '{product['name']}' "
+                               f"(have {product['stock']}, want {quantity})"
+                    )
+
+                # The stock predicate protects against competing orders. The
+                # transaction rolls back earlier decrements if any item fails.
+                result = await db["products"].update_one(
+                    {"_id": product["_id"], "stock": {"$gte": quantity}},
+                    {"$inc": {"stock": -quantity}},
+                    session=session
+                )
+                if result.modified_count != 1:
+                    raise HTTPException(
+                        status_code=409,
+                        detail=f"'{product['name']}' sold out while placing your order"
+                    )
+
+                order_items.append({
+                    "product_id": item["product_id"],
+                    "name": product["name"],
+                    "price": product["price"],
+                    "quantity": quantity
+                })
+                total += product["price"] * quantity
+
+            order = {
+                "user": current_user,
+                "items": order_items,
+                "total": total,
+                "status": "pending",
+                "created_at": datetime.now(timezone.utc)
+            }
+            result = await db["orders"].insert_one(order, session=session)
+            await db["carts"].update_one(
+                {"_id": cart["_id"]},
+                {"$set": {"items": []}},
+                session=session
             )
-        decremented.append(item)
-
-    order = {
-        "user": current_user,
-        "items": order_items,
-        "total": total,
-        "status": "pending",
-        "created_at": datetime.now(timezone.utc)
-    }
-    result = await db["orders"].insert_one(order)
-
-    await db["carts"].update_one(
-        {"user": current_user},
-        {"$set": {"items": []}}
-    )
 
     try:
         await redis_client.delete("products:all")
@@ -200,30 +205,39 @@ async def update_order_status(id: str, status: str, current_user: str = Depends(
     if status not in VALID_STATUSES:
         raise HTTPException(status_code=400, detail=f"Status must be one of {VALID_STATUSES}")
 
-    order = await db["orders"].find_one({"_id": to_object_id(id)})
-    if not order:
-        raise HTTPException(status_code=404, detail="Order not found")
+    order_id = to_object_id(id)
+    async with await client.start_session() as session:
+        async with session.start_transaction():
+            order = await db["orders"].find_one({"_id": order_id}, session=session)
+            if not order:
+                raise HTTPException(status_code=404, detail="Order not found")
 
-    if order["status"] == "cancelled":
-        raise HTTPException(status_code=400, detail="Order is already cancelled")
-    if order["status"] == "delivered" and status != "delivered":
-        raise HTTPException(status_code=400, detail="Delivered orders cannot be changed")
+            if order["status"] == "cancelled":
+                raise HTTPException(status_code=400, detail="Order is already cancelled")
+            if order["status"] == "delivered" and status != "delivered":
+                raise HTTPException(status_code=400, detail="Delivered orders cannot be changed")
+
+            result = await db["orders"].update_one(
+                {"_id": order_id, "status": order["status"]},
+                {"$set": {"status": status}},
+                session=session
+            )
+            if result.modified_count != 1:
+                raise HTTPException(status_code=409, detail="Order status changed; reload and try again")
+
+            if status == "cancelled":
+                for item in order["items"]:
+                    await db["products"].update_one(
+                        {"_id": to_object_id(item["product_id"])},
+                        {"$inc": {"stock": item["quantity"]}},
+                        session=session
+                    )
 
     if status == "cancelled":
-        for item in order["items"]:
-            await db["products"].update_one(
-                {"_id": to_object_id(item["product_id"])},
-                {"$inc": {"stock": item["quantity"]}}
-            )
         try:
             await redis_client.delete("products:all")
         except Exception:
             pass
-
-    await db["orders"].update_one(
-        {"_id": to_object_id(id)},
-        {"$set": {"status": status}}
-    )
 
     return {"message": f"Order status updated to '{status}'"}
 

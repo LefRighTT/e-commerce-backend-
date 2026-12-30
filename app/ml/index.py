@@ -21,6 +21,9 @@ class ProductIndex:
             self.matrix = self.vectorizer.fit_transform([self._text(p) for p in products])
         except ValueError:  # empty catalog -> empty vocabulary
             self.matrix = None
+    
+    def ready(self):
+        return self.matrix is not None
 
     def search(self, query, k=5):
         if self.matrix is None:

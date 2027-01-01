@@ -90,6 +90,24 @@ Registration creates customer accounts. Product management and order status upda
 python seed_products.py http://127.0.0.1:8000
 ```
 
+## ML evaluation
+
+The similarity evaluation used 194 products across 24 categories. It measures how often recommended products share the source product's category.
+
+| Method | Precision@5 |
+| --- | ---: |
+| Random | 0.068 |
+| TF-IDF | 0.672 |
+| FastEmbed embeddings | 0.779 |
+
+Embeddings scored 0.107 higher than TF-IDF on this catalog. Category agreement is a proxy for relevance, and these results measure similar products rather than search queries. The evaluation averages category agreement over returned results and skips queries with no results.
+
+Run the comparison with
+
+```powershell
+python evaluate.py https://e-commerce-backend-tr48.onrender.com
+```
+
 ## Search examples
 
 ```text

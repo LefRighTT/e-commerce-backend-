@@ -111,7 +111,7 @@ python evaluate.py https://e-commerce-backend-tr48.onrender.com
 
 ## Product category classifier
 
-The classifier predicts the three most likely catalog categories from a product description. It uses TF-IDF features and logistic regression trained on the versioned catalog snapshot in `data/products.json`.
+The classifier predicts the three most likely catalog categories from a product description. It uses word and character TF-IDF features and logistic regression trained on the versioned catalog snapshot in `data/products.json`.
 
 Train and evaluate locally with
 
@@ -119,7 +119,7 @@ Train and evaluate locally with
 python train.py
 ```
 
-The script uses a stratified 75/25 split with a fixed random seed. It prints training and held-out accuracy and the three largest directional confusions. The full confusion matrix is written to `reports/category_metrics.json`. After evaluation, the pipeline is refitted on the complete snapshot and saved to `app/ml/artifacts/category.joblib`. Docker trains the model during the image build.
+The script uses a stratified 75/25 split with a fixed random seed. It selects regularization and class weighting by two-fold cross-validation on the training split. It prints training and held-out accuracy and the three largest directional confusions. The full confusion matrix is written to `reports/category_metrics.json`. After evaluation, the pipeline is refitted on the complete snapshot and saved to `app/ml/artifacts/category.joblib`. Docker trains the model during the image build.
 
 Call `POST /predict-category` with a JSON body such as
 

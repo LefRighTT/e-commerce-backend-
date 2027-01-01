@@ -28,11 +28,36 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .badge{display:inline-block;min-width:20px;padding:0 6px;border-radius:10px;background:var(--accent);color:#06201d;font-size:12px;font-weight:700;text-align:center}
 input{font:inherit;background:var(--surface);border:1px solid var(--border);color:var(--ink);border-radius:8px;padding:10px 12px;width:100%}
 input:focus{outline:none;border-color:var(--accent)}
-.toolbar{margin-bottom:20px;max-width:340px}
+.search-panel{margin:0 0 28px;padding:24px;border:1px solid #304442;border-radius:18px;background:linear-gradient(120deg,#1a2c2b 0%,#172022 58%,#192327 100%);box-shadow:0 12px 32px #0002}
+.eyebrow{margin:0 0 4px;color:var(--accent);font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase}
+.search-panel h1{margin:0;font-size:clamp(24px,4vw,34px);line-height:1.2;letter-spacing:-.035em}
+.search-intro{margin:6px 0 18px;color:var(--muted);font-size:14px}
+.search-field{position:relative;display:flex;align-items:center}
+.search-field svg{position:absolute;left:15px;width:20px;height:20px;color:var(--accent);pointer-events:none}
+.search-field input{padding:13px 16px 13px 46px;border-radius:11px;background:#101a1b;font-size:16px}
+.search-field input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.method-picker{border:0;padding:0;margin:17px 0 0;min-width:0}
+.method-picker legend{padding:0;margin-bottom:8px;color:var(--muted);font-size:12px;font-weight:600}
+.method-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;max-width:560px}
+.method-option{position:relative;cursor:pointer}
+.method-option input{position:absolute;width:1px;height:1px;opacity:0}
+.method-content{display:flex;align-items:center;gap:10px;min-height:60px;padding:10px 12px;border:1px solid var(--border);border-radius:11px;background:#131d1f;transition:background .15s,border-color .15s}
+.method-content::before{content:"";flex:0 0 14px;width:14px;height:14px;border:1px solid var(--muted);border-radius:50%}
+.method-content strong,.method-content small{display:block}
+.method-content strong{font-size:14px}
+.method-content small{color:var(--muted);font-size:12px;line-height:1.3}
+.method-option input:checked + .method-content{border-color:var(--accent);background:#183431}
+.method-option input:checked + .method-content::before{border-color:var(--accent);background:var(--accent);box-shadow:inset 0 0 0 3px #183431}
+.method-option input:focus-visible + .method-content{outline:2px solid var(--accent);outline-offset:3px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:18px}
 .card{background:var(--surface);border:1px solid var(--border);border-radius:12px;overflow:hidden;display:flex;flex-direction:column;transition:transform .2s,border-color .2s}
 .card:hover{transform:translateY(-3px);border-color:var(--accent)}
-.thumb{height:110px;display:flex;align-items:center;justify-content:center;font-size:44px;font-weight:700;color:var(--accent);background:linear-gradient(135deg,#12302d,#1b2a3a)}
+.thumb{position:relative;aspect-ratio:4/3;overflow:hidden;display:grid;place-items:center;background:radial-gradient(ellipse at center,#fff 0%,#f2f4f2 65%,#e3e9e6 100%)}
+.thumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;padding:10px}
+.thumb-fallback{display:grid;place-items:center;width:58px;height:58px;border:1px solid #a6bdb7;border-radius:16px;background:#dce9e4;color:#396458;font-size:26px;font-weight:700}
+.thumb.mini{flex:0 0 52px;width:52px;aspect-ratio:1;border-radius:9px}
+.thumb.mini img{padding:3px}
+.thumb.mini .thumb-fallback{width:30px;height:30px;font-size:16px;border-radius:8px}
 .card-body{padding:14px;display:flex;flex-direction:column;gap:8px;flex:1}
 .card-body h3{margin:0;font-size:16px}
 .desc{margin:0;color:var(--muted);font-size:13px;flex:1;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
@@ -55,7 +80,7 @@ dialog label input{margin-top:6px}
 .toast{position:fixed;bottom:24px;left:50%;transform:translate(-50%,20px);background:var(--surface2);border:1px solid var(--border);padding:10px 18px;border-radius:10px;opacity:0;pointer-events:none;transition:all .25s;z-index:20}
 .toast.show{opacity:1;transform:translate(-50%,0)}.toast.bad{border-color:var(--danger);color:var(--danger)}
 footer{text-align:center;color:var(--muted);font-size:13px;padding:24px}
-@media(max-width:600px){.line{flex-wrap:wrap}}
+@media(max-width:600px){.line{flex-wrap:wrap}.search-panel{padding:16px}.method-options{gap:7px}.method-content{padding:9px 8px;gap:6px}.method-content small{font-size:11px}main{padding:20px 14px 40px}.top{padding:10px 14px;gap:8px}}
 </style>
 </head>
 <body>
@@ -77,7 +102,22 @@ footer{text-align:center;color:var(--muted);font-size:13px;padding:24px}
   <p class="intro">A small storefront for my FastAPI + MongoDB backend. Register, add items to your cart and place an order.</p>
 
   <section id="tab-shop" class="panel">
-    <div class="toolbar"><input id="search" type="search" placeholder="Search products by meaning…"><label class="small muted" for="search-method">Search method</label><select id="search-method"><option value="tfidf">TF-IDF</option><option value="embeddings">Embeddings</option></select></div>
+    <div class="search-panel">
+      <p class="eyebrow">Product discovery</p>
+      <h1>Search the catalog</h1>
+      <p class="search-intro">Find products by keyword or explore with meaning-based search.</p>
+      <div class="search-field">
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>
+        <input id="search" type="search" aria-label="Search products" placeholder="Try “something to put on my lips”…">
+      </div>
+      <fieldset class="method-picker">
+        <legend>Search method</legend>
+        <div class="method-options">
+          <label class="method-option"><input type="radio" name="search-method" value="tfidf" checked><span class="method-content"><span><strong>TF-IDF</strong><small>Keyword matching</small></span></span></label>
+          <label class="method-option"><input type="radio" name="search-method" value="embeddings"><span class="method-content"><span><strong>Embeddings</strong><small>Meaning-based search</small></span></span></label>
+        </div>
+      </fieldset>
+    </div>
     <div id="grid" class="grid"></div>
   </section>
 
@@ -90,7 +130,7 @@ footer{text-align:center;color:var(--muted);font-size:13px;padding:24px}
   </section>
 </main>
 
-<footer>FastAPI · MongoDB · Redis · JWT auth. This page is one static file served by the API itself.</footer>
+<footer>FastAPI · MongoDB · Redis · JWT auth · Sample images from <a href="https://dummyjson.com/" target="_blank" rel="noreferrer">DummyJSON</a></footer>
 
 <dialog id="similar-dialog"><h2>Similar items</h2><div id="similar-items"></div><button id="similar-close" class="ghost">Close</button></dialog>
 
@@ -111,6 +151,7 @@ footer{text-align:center;color:var(--muted);font-size:13px;padding:24px}
 
 <div id="toast" class="toast"></div>
 
+<script src="/static/product-images.js"></script>
 <script>
 const $ = (s) => document.querySelector(s);
 const CURRENCY = '$';
@@ -178,6 +219,24 @@ function showTab(name) {
 document.querySelectorAll('.tab').forEach((b) => b.addEventListener('click', () => showTab(b.dataset.tab)));
 
 /* ---------- Products ---------- */
+const searchMethod = () => $('input[name="search-method"]:checked').value;
+
+function productImage(p, mini = false) {
+  const fallback = el('span', { class: 'thumb-fallback', 'aria-hidden': 'true' }, (p.name || '?').charAt(0).toUpperCase());
+  const box = el('div', { class: 'thumb' + (mini ? ' mini' : '') }, fallback);
+  const key = JSON.stringify([p.category, p.name]);
+  const url = p.image_url || (window.PRODUCT_IMAGES || {})[key];
+  if (url) {
+    const img = el('img', {
+      src: url, alt: '', loading: 'lazy', decoding: 'async',
+      onload: () => { fallback.hidden = true; },
+      onerror: () => { img.remove(); fallback.hidden = false; }
+    });
+    box.append(img);
+  }
+  return box;
+}
+
 let productReq = 0;
 async function loadProducts() {
   const id = ++productReq;
@@ -185,7 +244,7 @@ async function loadProducts() {
   const grid = $('#grid');
   grid.replaceChildren(el('p', { class: 'muted' }, 'Loading products… the free server can take up to a minute to wake up.'));
   try {
-    const method = $('#search-method').value;
+    const method = searchMethod();
     const data = q.length >= 2
       ? await api('/search?q=' + encodeURIComponent(q) + '&method=' + method + '&limit=20')
       : await api('/products');
@@ -207,7 +266,7 @@ function renderProducts(list) {
   grid.replaceChildren(...list.map((p) => {
     const soldOut = p.stock <= 0;
     return el('article', { class: 'card' },
-      el('div', { class: 'thumb' }, (p.name || '?').charAt(0).toUpperCase()),
+      productImage(p),
       el('div', { class: 'card-body' },
         el('span', { class: 'chip' }, p.category || 'General'),
         el('h3', {}, p.name),
@@ -230,10 +289,11 @@ async function showSimilar(id, name) {
   box.replaceChildren(el('p', { class: 'muted' }, 'Loading similar products…'));
   if (!dialog.open) dialog.showModal();
   try {
-    const data = await api('/products/' + encodeURIComponent(id) + '/similar?method=' + $('#search-method').value);
+    const data = await api('/products/' + encodeURIComponent(id) + '/similar?method=' + searchMethod());
     if (request !== similarRequest) return;
     box.replaceChildren(...(data.results.length ? data.results.map(p =>
       el('div', { class: 'line' },
+        productImage(p, true),
         el('div', { class: 'grow' }, el('strong', {}, p.name),
           el('div', { class: 'muted small' }, p.category + ' · ' + money(p.price))),
         el('button', { class: 'primary', disabled: p.stock <= 0, onclick: e => addToCart(p._id, e.currentTarget) }, p.stock <= 0 ? 'Sold out' : 'Add to cart')
@@ -243,7 +303,7 @@ async function showSimilar(id, name) {
   }
 }
 $('#similar-close').addEventListener('click', () => $('#similar-dialog').close());
-$('#search-method').addEventListener('change', loadProducts);
+document.querySelectorAll('input[name="search-method"]').forEach(input => input.addEventListener('change', loadProducts));
 
 async function getProduct(id) {
   if (state.products.has(id)) return state.products.get(id);

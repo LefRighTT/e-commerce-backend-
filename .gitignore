@@ -4,3 +4,5 @@ __pycache__/
 .env
 .pytest_cache/
 .model_cache/
+app/ml/artifacts/
+reports/category_metrics.json

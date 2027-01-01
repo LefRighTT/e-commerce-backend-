@@ -4,6 +4,7 @@ from fastapi.responses import FileResponse
 from app.routers import products
 from app.routers import auth
 from app.routers import search
+from app.routers import classifier
 
 app = FastAPI(
     title="E-commerce API",
@@ -18,6 +19,7 @@ app = FastAPI(
 app.include_router(products.router)
 app.include_router(auth.router)
 app.include_router(search.router)
+app.include_router(classifier.router)
 
 STATIC_DIR = Path(__file__).parent / "static"
 

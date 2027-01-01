@@ -121,6 +121,20 @@ python train.py
 
 The script uses a stratified 75/25 split with a fixed random seed. It selects regularization and class weighting by two-fold cross-validation on the training split. It prints training and held-out accuracy and the three largest directional confusions. The full confusion matrix is written to `reports/category_metrics.json`. After evaluation, the pipeline is refitted on the complete snapshot and saved to `app/ml/artifacts/category.joblib`. Docker trains the model during the image build.
 
+### Measured results
+
+The training run used 145 training products and 49 held-out products from the 194-product snapshot.
+
+| Metric | Accuracy |
+| --- | ---: |
+| Training | 100.0% |
+| Held-out | 81.6% |
+| Training cross-validation | 71.1% |
+
+The largest confusion was mobile accessories predicted as kitchen accessories in the initial word-only model. After adding character features and class weighting, the most frequent errors were groceries predicted as kitchen accessories (2), furniture predicted as home decoration (1), and kitchen accessories predicted as mobile accessories (1). Several other pairs also occurred once.
+
+The training score suggests overfitting. The same holdout was viewed during the initial experiment, so treat the final score as exploratory. A larger independent catalog would give a stronger estimate.
+
 Call `POST /predict-category` with a JSON body such as
 
 ```json

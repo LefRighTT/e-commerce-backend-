@@ -77,6 +77,7 @@ The image preloads the FastEmbed model during its build.
 | `GET` | `/orders` | Customer | List the current customer's orders |
 | `GET` | `/orders/{id}` | Customer | Get one of the current customer's orders |
 | `PATCH` | `/orders/{id}/status` | Admin | Change an order status |
+| `POST` | `/predict-category` | Public | Predict the top three categories from a description |
 | `GET` | `/search` | Public | Search products with `method=tfidf` or `method=embeddings` |
 | `GET` | `/products/{id}/similar` | Public | Find similar products with either search method |
 
@@ -107,6 +108,26 @@ Run the comparison with
 ```powershell
 python evaluate.py https://e-commerce-backend-tr48.onrender.com
 ```
+
+## Product category classifier
+
+The classifier predicts the three most likely catalog categories from a product description. It uses TF-IDF features and logistic regression trained on the versioned catalog snapshot in `data/products.json`.
+
+Train and evaluate locally with
+
+```powershell
+python train.py
+```
+
+The script uses a stratified 75/25 split with a fixed random seed. It prints training and held-out accuracy and the three largest directional confusions. The full confusion matrix is written to `reports/category_metrics.json`. After evaluation, the pipeline is refitted on the complete snapshot and saved to `app/ml/artifacts/category.joblib`. Docker trains the model during the image build.
+
+Call `POST /predict-category` with a JSON body such as
+
+```json
+{"description": "A creamy red lipstick with a long lasting finish"}
+```
+
+The response contains three categories with their estimated probabilities. The model only knows the categories in the snapshot. Small classes and similar product descriptions can make the held-out score unstable. The training workflow reports metrics on GitHub Actions.
 
 ## Search examples
 

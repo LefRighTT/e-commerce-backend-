@@ -1,3 +1,5 @@
+import asyncio
+from contextlib import asynccontextmanager
 import time
 from typing import Literal
 
@@ -12,6 +14,16 @@ router = APIRouter()
 TTL_SECONDS = 30
 _state = {"loaded_at": 0.0, "products": []}
 _indexes = {"tfidf": ProductIndex(), "embeddings": None}
+_embedding_lock = asyncio.Lock()
+
+
+@asynccontextmanager
+async def _guard(method):
+    if method == "embeddings":
+        async with _embedding_lock:
+            yield
+    else:
+        yield
 
 
 async def _products():
@@ -48,8 +60,9 @@ async def search(
     limit: int = Query(5, ge=1, le=20),
     method: Literal["tfidf", "embeddings"] = "tfidf",
 ):
-    index = await get_index(method)
-    results = await run_in_threadpool(index.search, q, limit)
+    async with _guard(method):
+        index = await get_index(method)
+        results = await run_in_threadpool(index.search, q, limit)
     return {"query": q, "method": method, "results": results}
 
 
@@ -59,8 +72,9 @@ async def similar(
     limit: int = Query(5, ge=1, le=20),
     method: Literal["tfidf", "embeddings"] = "tfidf",
 ):
-    index = await get_index(method)
-    results = await run_in_threadpool(index.similar, id, limit)
+    async with _guard(method):
+        index = await get_index(method)
+        results = await run_in_threadpool(index.similar, id, limit)
     if results is None:
         raise HTTPException(status_code=404, detail="Product not found")
     return {"method": method, "results": results}

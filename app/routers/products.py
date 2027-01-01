@@ -1,4 +1,4 @@
-from fastapi import APIRouter, HTTPException, Depends
+from fastapi import APIRouter, HTTPException, Depends, Query
 from app.routers.auth import get_current_admin, get_current_user
 from app.models.product import Product
 from app.database import db
@@ -16,14 +16,19 @@ def to_object_id(id_str: str) -> ObjectId:
     except InvalidId:
         raise HTTPException(status_code=400, detail=f"'{id_str}' is not a valid ID")
 
+@router.get("/categories")
+async def get_categories():
+    categories = await db["products"].distinct("category")
+    return {"categories": sorted(c for c in categories if isinstance(c, str) and c)}
+
 @router.get("/products")
 async def get_products(
     category: str | None = None,
     min_price: float | None = None,
     max_price: float | None = None,
     search: str | None = None,
-    page: int | None = None,
-    limit: int | None = None
+    page: int | None = Query(None, ge=1),
+    limit: int | None = Query(None, ge=1)
 ):
     filters_used = any([category, min_price is not None, max_price is not None, search, page, limit])
 
@@ -48,8 +53,10 @@ async def get_products(
         query["name"] = {"$regex": search, "$options": "i"}
 
     cursor = db["products"].find(query)
+    total = None
     if page and limit:
-        cursor = cursor.skip((page - 1) * limit).limit(limit)
+        total = await db["products"].count_documents(query)
+        cursor = cursor.sort("_id", 1).skip((page - 1) * limit).limit(limit)
 
     products = []
     async for product in cursor:
@@ -62,7 +69,15 @@ async def get_products(
         except Exception:
             pass
 
-    return {"products": products}
+    result = {"products": products}
+    if total is not None:
+        result.update({
+            "page": page,
+            "limit": limit,
+            "total": total,
+            "total_pages": max(1, (total + limit - 1) // limit),
+        })
+    return result
 
 @router.get("/products/cart")
 async def get_cart(current_user: str = Depends(get_current_user)):

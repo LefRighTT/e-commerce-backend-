@@ -152,3 +152,23 @@ GET /products/{id}/similar?method=embeddings
 ```
 
 Search results include product data and a relevance score. The embeddings method uses a model cached in the Docker image.
+
+## Browsing the storefront
+
+The home page supports category browsing, 12-product pages, and keyword or related search. Related search uses the embeddings method. When keyword search finds no matches, customers can retry the same phrase with related search.
+
+The catalog endpoints also support direct use
+
+```text
+GET /categories
+GET /products?page=1&limit=12
+GET /products?category=beauty&page=1&limit=12
+```
+
+Paged product responses include `page`, `limit`, `total`, and `total_pages`. The unpaged endpoint remains available for existing clients.
+
+Run the catalog tests with
+
+```powershell
+python -m unittest discover -s tests -p test_catalog_browsing.py
+```

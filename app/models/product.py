@@ -6,6 +6,7 @@ class Product(BaseModel):
     price: float
     stock: int
     category: str
+    image_url: str | None = None
 
     @field_validator("price")
     @classmethod

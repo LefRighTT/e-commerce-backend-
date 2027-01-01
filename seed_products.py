@@ -36,6 +36,7 @@ for item in source:
         "price": float(item["price"]),
         "stock": int(item.get("stock", 10)),
         "category": item["category"],
+        "image_url": item.get("thumbnail"),
     }
     try:
         call("POST", BASE + "/products", payload, token)

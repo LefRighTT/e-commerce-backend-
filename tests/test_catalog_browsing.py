@@ -1,5 +1,8 @@
+import os
 import unittest
 from unittest.mock import patch
+
+os.environ.setdefault("DB_NAME", "catalog_test")
 
 from app.routers import products
 

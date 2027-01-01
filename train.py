@@ -7,8 +7,8 @@ import joblib
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import accuracy_score, confusion_matrix
-from sklearn.model_selection import train_test_split
-from sklearn.pipeline import make_pipeline
+from sklearn.model_selection import GridSearchCV, StratifiedKFold, train_test_split
+from sklearn.pipeline import FeatureUnion, make_pipeline
 
 ROOT = Path(__file__).resolve().parent
 DEFAULT_DATA = ROOT / "data" / "products.json"
@@ -29,11 +29,23 @@ def main():
     train_x, test_x, train_y, test_y = train_test_split(
         texts, labels, test_size=0.25, random_state=42, stratify=labels
     )
-    model = make_pipeline(
-        TfidfVectorizer(ngram_range=(1, 2), sublinear_tf=True),
+    pipeline = make_pipeline(
+        FeatureUnion([
+            ("words", TfidfVectorizer(ngram_range=(1, 2), sublinear_tf=True)),
+            ("characters", TfidfVectorizer(analyzer="char_wb", ngram_range=(3, 5), sublinear_tf=True)),
+        ]),
         LogisticRegression(max_iter=1000, random_state=42),
     )
-    model.fit(train_x, train_y)
+    # Select parameters using only the training split.
+    search = GridSearchCV(
+        pipeline,
+        {"logisticregression__C": [1, 10, 100], "logisticregression__class_weight": [None, "balanced"]},
+        cv=StratifiedKFold(n_splits=2, shuffle=True, random_state=42),
+        scoring="accuracy",
+        n_jobs=1,
+    )
+    search.fit(train_x, train_y)
+    model = search.best_estimator_
     predicted = model.predict(test_x)
     classes = model.classes_.tolist()
     matrix = confusion_matrix(test_y, predicted, labels=classes)
@@ -56,6 +68,8 @@ def main():
         "classes": classes,
         "confusion_matrix": matrix.tolist(),
         "most_confused": confusions[:3],
+        "selected_parameters": search.best_params_,
+        "training_cv_accuracy": float(search.best_score_),
         "random_state": 42,
         "test_fraction": 0.25,
     }
